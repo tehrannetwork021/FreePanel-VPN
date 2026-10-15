@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { generatePanelAssets } from './build-panel-assets.mjs';
 
@@ -34,5 +35,32 @@ describe('embedded panel asset generator', () => {
     await expect(
       generatePanelAssets({ distDir: dist, outputFile: join(root, 'out.ts') }),
     ).rejects.toThrow(/external-panel-asset/u);
+  });
+
+  it('packs panel payloads as deterministic gzip/Base64 without changing UTF-8 bytes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'tn-panel-packed-'));
+    const dist = join(root, 'dist');
+    await mkdir(join(dist, 'assets'), { recursive: true });
+    const html = '<!doctype html><p>سلام 🌍 PANEL_SENTINEL</p>';
+    const css = '.sentinel{content:"سلام 🌍 PANEL_SENTINEL"}';
+    const js = 'console.log("سلام 🌍 PANEL_SENTINEL")';
+    await writeFile(join(dist, 'index.html'), html);
+    await writeFile(join(dist, 'assets/a.css'), css);
+    await writeFile(join(dist, 'assets/a.js'), js);
+    const output = join(root, 'packed.ts');
+    await generatePanelAssets({ distDir: dist, outputFile: output, compress: true });
+    const generated = await readFile(output, 'utf8');
+    expect(generated).not.toContain('PANEL_SENTINEL');
+    const index = /PANEL_INDEX_GZIP_BASE64\s*=\s*['"]([A-Za-z0-9+/=]+)['"]/u.exec(generated);
+    expect(index).not.toBeNull();
+    expect(gunzipSync(Buffer.from(index![1], 'base64'))).toEqual(Buffer.from(html));
+    const assets = [...generated.matchAll(/base64:\s*['"]([A-Za-z0-9+/=]+)['"]/gu)];
+    expect(assets).toHaveLength(2);
+    expect(assets.map((match) => gunzipSync(Buffer.from(match[1], 'base64')))).toEqual([
+      Buffer.from(css),
+      Buffer.from(js),
+    ]);
+    await generatePanelAssets({ distDir: dist, outputFile: output, compress: true });
+    expect(await readFile(output, 'utf8')).toBe(generated);
   });
 });
