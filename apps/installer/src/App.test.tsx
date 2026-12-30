@@ -105,6 +105,27 @@ describe('one-token Cloudflare installer', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('هیچ حساب Cloudflare');
   });
 
+  it.each([
+    { locale: 'fa', button: 'نصب با کلید', expected: 'ظرفیت دیتابیس‌های D1' },
+    { locale: 'en', button: 'Install with key', expected: 'D1 database limit' },
+  ])(
+    'explains D1 capacity in $locale without an unhelpful token retry',
+    async ({ locale, button, expected }) => {
+      const installPanel = vi
+        .fn()
+        .mockRejectedValue(new InstallerClientError('d1-quota-exceeded', 'd1'));
+      render(<App api={api({ installPanel })} />);
+      if (locale === 'en') fireEvent.click(screen.getByRole('button', { name: 'English' }));
+      fireEvent.change(screen.getByLabelText('Cloudflare API Token'), {
+        target: { value: 'cf-token-value-12345678901234567890' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(expected);
+      expect(screen.getByLabelText('Cloudflare API Token')).toHaveValue('');
+      expect(screen.queryByText('generated-value')).not.toBeInTheDocument();
+    },
+  );
+
   it('switches Persian RTL to English LTR with the same single-token flow', () => {
     render(<App api={api()} />);
     expect(document.querySelector('main')).toHaveAttribute('dir', 'rtl');

@@ -3,12 +3,14 @@ export type InstallStage =
 
 export type InstallErrorCode =
   | 'token-invalid'
+  | 'cloudflare-api-failed'
   | 'insufficient-scope'
   | 'invalid-account'
   | 'invalid-worker-name'
   | 'invalid-admin-password'
   | 'kv-failed'
   | 'd1-failed'
+  | 'd1-quota-exceeded'
   | 'worker-upload-failed'
   | 'secret-failed'
   | 'subdomain-failed'

@@ -1,6 +1,6 @@
 {
   "version": "0.3.1",
-  "sha256": "d4ae95147c0bcfda2d6413aae679f8a0685c88f304186a76e46034e9216ed2de",
-  "bytes": 434449,
+  "sha256": "23fd1d81a72566089a0b10f48353dd1af2eb94c9a8dd655bfbc606ebe8f59f05",
+  "bytes": 262398,
   "file": "edge-worker.js"
 }

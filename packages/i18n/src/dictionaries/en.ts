@@ -105,6 +105,8 @@ export const en = {
   'installer.free.invalid': 'Enter a valid Cloudflare key.',
   'installer.free.generic': 'Installation did not finish. Paste the key again and retry.',
   'installer.free.noAccounts': 'No Cloudflare account is accessible with this key.',
+  'installer.free.d1Quota':
+    'This account has reached its D1 database limit. Existing panel databases are reused; a new installation needs an available database slot. Replacing the key will not fix this.',
   'nav.users': 'Users',
   'nav.usage': 'Usage',
   'nav.securityLogs': 'Logs & Security',

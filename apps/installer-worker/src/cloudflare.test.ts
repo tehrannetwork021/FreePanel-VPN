@@ -28,9 +28,83 @@ function fail(status: number, code = 1000) {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('Cloudflare provisioning API', () => {
+  it.each([
+    { name: 'verification', operation: verifyApiToken },
+    { name: 'account discovery', operation: listAccounts },
+  ])('bounds stalled API requests and response bodies for $name', async ({ operation }) => {
+    vi.useFakeTimers();
+    for (const phase of ['headers', 'body']) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_url: string, init?: RequestInit) => {
+          if (phase === 'headers') {
+            return new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => reject(new Error('SECRET RAW DETAIL')));
+            });
+          }
+          return Promise.resolve(
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  init?.signal?.addEventListener('abort', () =>
+                    controller.error(new Error('SECRET RAW DETAIL')),
+                  );
+                },
+              }),
+            ),
+          );
+        }),
+      );
+      let outcome: unknown;
+      void operation('SECRET_TOKEN_SENTINEL').then(
+        () => {
+          outcome = 'unexpected-success';
+        },
+        (error: unknown) => {
+          outcome = error;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(outcome, phase).toBeInstanceOf(CloudflareApiError);
+      expect((outcome as Error).message).toBe('cloudflare-api-failed');
+      expect(String(outcome)).not.toContain('SECRET');
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  it('distinguishes API outages from invalid credentials and releases the timer on success', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('SECRET RAW DETAIL')));
+    await expect(verifyApiToken('SECRET_TOKEN_SENTINEL')).rejects.toThrow('cloudflare-api-failed');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fail(503)));
+    await expect(verifyApiToken('SECRET_TOKEN_SENTINEL')).rejects.toThrow('cloudflare-api-failed');
+    const activeFetch = vi.fn().mockResolvedValue(ok({ status: 'active' }));
+    vi.stubGlobal('fetch', activeFetch);
+    await verifyApiToken('SECRET_TOKEN_SENTINEL');
+    expect(activeFetch.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('rejects API redirects without parsing an active-looking body or forwarding the token', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Response(JSON.stringify({ success: true, result: { status: 'active' } }), {
+          status: 302,
+          headers: { location: 'https://unexpected.example/credential-sink' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(verifyApiToken('SECRET_TOKEN_SENTINEL')).rejects.toThrow('cloudflare-api-failed');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
+  });
+
   it('accepts only active API tokens and sanitizes invalid token failures', async () => {
     const activeFetch = vi.fn().mockResolvedValue(ok({ id: 't1', status: 'active' }));
     vi.stubGlobal('fetch', activeFetch);
@@ -122,6 +196,30 @@ describe('Cloudflare provisioning API', () => {
       uuid: 'db-new',
     });
     expect((createFetch.mock.calls[1]?.[1] as RequestInit).method).toBe('POST');
+  });
+
+  it('reports the D1 database limit separately from token permissions', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(ok([])).mockResolvedValueOnce(fail(403, 7406));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      findOrCreateD1Database('SECRET_TOKEN_SENTINEL', 'acct', 'pvnetwork-client'),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 7406,
+      message: 'd1-quota-exceeded',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.method ?? 'GET')).toEqual(['GET', 'POST']);
+  });
+
+  it('keeps D1 permission failures distinct from database capacity failures', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fail(403, 7403)));
+    await expect(findOrCreateD1Database('token', 'acct', 'pvnetwork-client')).rejects.toMatchObject(
+      {
+        code: 7403,
+        message: 'insufficient-scope',
+      },
+    );
   });
 
   it('uploads KV and ADMIN_PASSWORD atomically in the deployed Worker version', async () => {

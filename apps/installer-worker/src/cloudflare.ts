@@ -1,6 +1,7 @@
 import type { CloudflareAccountView } from '@tehrannetwork/shared';
 
 const API_ROOT = 'https://api.cloudflare.com/client/v4';
+const API_TIMEOUT_MS = 30_000;
 
 type CfEnvelope<T> = {
   success: boolean;
@@ -13,22 +14,45 @@ export class CloudflareApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code?: number,
-    localCode?: 'token-invalid',
+    localCode?: 'token-invalid' | 'd1-quota-exceeded',
   ) {
     super(localCode ?? (status === 403 ? 'insufficient-scope' : 'cloudflare-api-failed'));
     this.name = 'CloudflareApiError';
   }
 }
 
-export async function verifyApiToken(token: string): Promise<void> {
-  const headers = new Headers({ authorization: `Bearer ${token}` });
-  const response = await fetch(`${API_ROOT}/user/tokens/verify`, { headers });
-  let body: CfEnvelope<{ status?: string }> | undefined;
+async function readEnvelope<T>(token: string, path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set('authorization', `Bearer ${token}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
-    body = (await response.json()) as CfEnvelope<{ status?: string }>;
+    const response = await fetch(`${API_ROOT}${path}`, {
+      ...init,
+      headers,
+      // workerd supports only manual/follow. Never forward the bearer token.
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new Error('api-redirect');
+    }
+    const body = (await response.json().catch(() => undefined)) as CfEnvelope<T> | undefined;
+    // The deadline covers response consumption as well as receipt of headers.
+    if (controller.signal.aborted) throw new Error('api-timeout');
+    return { response, body };
   } catch {
-    body = undefined;
+    // Never expose transport errors, token-bearing request details or upstream text.
+    throw new CloudflareApiError(502);
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+export async function verifyApiToken(token: string): Promise<void> {
+  const { response, body } = await readEnvelope<{ status?: string }>(token, '/user/tokens/verify');
+  if (response.status >= 500) throw new CloudflareApiError(response.status);
   if (!response.ok || !body?.success || body.result?.status !== 'active') {
     throw new CloudflareApiError(response.status || 401, undefined, 'token-invalid');
   }
@@ -39,15 +63,7 @@ async function cfRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<{ result: T; resultInfo?: CfEnvelope<T>['result_info'] }> {
-  const headers = new Headers(init.headers);
-  headers.set('authorization', `Bearer ${token}`);
-  const response = await fetch(`${API_ROOT}${path}`, { ...init, headers });
-  let body: CfEnvelope<T> | undefined;
-  try {
-    body = (await response.json()) as CfEnvelope<T>;
-  } catch {
-    body = undefined;
-  }
+  const { response, body } = await readEnvelope<T>(token, path, init);
   if (!response.ok || !body?.success) {
     throw new CloudflareApiError(response.status, body?.errors?.[0]?.code);
   }
@@ -111,23 +127,31 @@ export async function findOrCreateD1Database(
   workerName: string,
 ): Promise<D1DatabaseView> {
   const name = `${workerName}-control`;
-  const { result } = await cfRequest<D1DatabaseView[]>(
-    token,
-    `/accounts/${encodeURIComponent(accountId)}/d1/database?name=${encodeURIComponent(name)}&per_page=100`,
-  );
-  const existing = result.find((database) => database.name === name);
-  if (existing) return existing;
-  return (
-    await cfRequest<D1DatabaseView>(
+  try {
+    const { result } = await cfRequest<D1DatabaseView[]>(
       token,
-      `/accounts/${encodeURIComponent(accountId)}/d1/database`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name }),
-      },
-    )
-  ).result;
+      `/accounts/${encodeURIComponent(accountId)}/d1/database?name=${encodeURIComponent(name)}&per_page=100`,
+    );
+    const existing = result.find((database) => database.name === name);
+    if (existing) return existing;
+    return (
+      await cfRequest<D1DatabaseView>(
+        token,
+        `/accounts/${encodeURIComponent(accountId)}/d1/database`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name }),
+        },
+      )
+    ).result;
+  } catch (error) {
+    // D1 uses HTTP 403 for capacity (7406) as well as insufficient access (7403).
+    if (error instanceof CloudflareApiError && error.code === 7406) {
+      throw new CloudflareApiError(error.status, error.code, 'd1-quota-exceeded');
+    }
+    throw error;
+  }
 }
 
 export async function uploadWorkerModule(

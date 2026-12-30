@@ -104,6 +104,8 @@ export const fa = {
   'installer.free.invalid': 'کلید Cloudflare معتبر وارد کنید.',
   'installer.free.generic': 'نصب کامل نشد. کلید را دوباره وارد و تلاش کنید.',
   'installer.free.noAccounts': 'هیچ حساب Cloudflare قابل دسترسی با این کلید پیدا نشد.',
+  'installer.free.d1Quota':
+    'ظرفیت دیتابیس‌های D1 این حساب پر شده است. دیتابیس موجود پنل دوباره استفاده می‌شود؛ نصب جدید به ظرفیت آزاد نیاز دارد. تعویض کلید این مشکل را برطرف نمی‌کند.',
   'nav.users': 'کاربران',
   'nav.usage': 'مصرف',
   'nav.securityLogs': 'گزارش\u200cها و امنیت',
