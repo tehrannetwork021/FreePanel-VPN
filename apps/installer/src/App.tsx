@@ -65,7 +65,9 @@ export function App({ api = browserInstallerApi }: Props) {
           ? t('installer.free.invalid')
           : code === 'invalid-account'
             ? t('installer.free.noAccounts')
-            : t('installer.free.generic'),
+            : code === 'd1-quota-exceeded'
+              ? t('installer.free.d1Quota')
+              : t('installer.free.generic'),
       );
       setScreen('token');
     }

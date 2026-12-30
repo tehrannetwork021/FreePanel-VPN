@@ -14,7 +14,7 @@ export class CloudflareApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code?: number,
-    localCode?: 'token-invalid',
+    localCode?: 'token-invalid' | 'd1-quota-exceeded',
   ) {
     super(localCode ?? (status === 403 ? 'insufficient-scope' : 'cloudflare-api-failed'));
     this.name = 'CloudflareApiError';
@@ -127,23 +127,31 @@ export async function findOrCreateD1Database(
   workerName: string,
 ): Promise<D1DatabaseView> {
   const name = `${workerName}-control`;
-  const { result } = await cfRequest<D1DatabaseView[]>(
-    token,
-    `/accounts/${encodeURIComponent(accountId)}/d1/database?name=${encodeURIComponent(name)}&per_page=100`,
-  );
-  const existing = result.find((database) => database.name === name);
-  if (existing) return existing;
-  return (
-    await cfRequest<D1DatabaseView>(
+  try {
+    const { result } = await cfRequest<D1DatabaseView[]>(
       token,
-      `/accounts/${encodeURIComponent(accountId)}/d1/database`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name }),
-      },
-    )
-  ).result;
+      `/accounts/${encodeURIComponent(accountId)}/d1/database?name=${encodeURIComponent(name)}&per_page=100`,
+    );
+    const existing = result.find((database) => database.name === name);
+    if (existing) return existing;
+    return (
+      await cfRequest<D1DatabaseView>(
+        token,
+        `/accounts/${encodeURIComponent(accountId)}/d1/database`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name }),
+        },
+      )
+    ).result;
+  } catch (error) {
+    // D1 uses HTTP 403 for capacity (7406) as well as insufficient access (7403).
+    if (error instanceof CloudflareApiError && error.code === 7406) {
+      throw new CloudflareApiError(error.status, error.code, 'd1-quota-exceeded');
+    }
+    throw error;
+  }
 }
 
 export async function uploadWorkerModule(

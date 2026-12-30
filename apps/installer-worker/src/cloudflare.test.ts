@@ -198,6 +198,30 @@ describe('Cloudflare provisioning API', () => {
     expect((createFetch.mock.calls[1]?.[1] as RequestInit).method).toBe('POST');
   });
 
+  it('reports the D1 database limit separately from token permissions', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(ok([])).mockResolvedValueOnce(fail(403, 7406));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      findOrCreateD1Database('SECRET_TOKEN_SENTINEL', 'acct', 'pvnetwork-client'),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 7406,
+      message: 'd1-quota-exceeded',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map((call) => call[1]?.method ?? 'GET')).toEqual(['GET', 'POST']);
+  });
+
+  it('keeps D1 permission failures distinct from database capacity failures', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fail(403, 7403)));
+    await expect(findOrCreateD1Database('token', 'acct', 'pvnetwork-client')).rejects.toMatchObject(
+      {
+        code: 7403,
+        message: 'insufficient-scope',
+      },
+    );
+  });
+
   it('uploads KV and ADMIN_PASSWORD atomically in the deployed Worker version', async () => {
     const fetchMock = vi.fn().mockResolvedValue(ok({}));
     vi.stubGlobal('fetch', fetchMock);

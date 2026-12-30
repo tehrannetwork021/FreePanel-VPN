@@ -381,3 +381,12 @@ Current implementation branch: `feat/complete-cloudflare-control-plane`. Older b
 - Owner authorized Cloudflare GitHub App access to this repository only. Production publication still requires explicit approval; prepare isolated staging first.
 - End-user installation remains public installer + one scoped Cloudflare token; GitHub account, CLI, VPS and paid domain are not prerequisites.
 - P1–P5 remain planned; no stable/full-mission completion claim is permitted before real Cloudflare acceptance gates.
+
+### December 30, 2026 — D1 capacity repair
+
+- Current recovery branch remains `feat/p0-release-recovery-20261013`; continue the existing implementation.
+- [x] D1 error 7406 is distinct from token permission failure: safe API HTTP 409, preserved D1 stage, FA/EN capacity guidance and no Worker upload after failure. Five regressions first failed, then the focused four-file suite passed 50 tests.
+- [x] Fresh root quality gate passed 273 tests; standalone Worker passed 173 tests; headless browser passed nine tests with the existing three project exclusions; panel/installer workerd runtime checks passed.
+- [ ] Local `test:tunnels` failed on port-80 connectivity before the legacy/Xray stages. Do not mark the protocol gate green without a successful run.
+- [ ] Public receiver still returns 1101. Cloudflare credentials/session are required for new live installation, login, transport and upgrade verification.
+- Owner authorization for final publication is conditional on successful field acceptance. No stable release or production promotion occurred in this repair.

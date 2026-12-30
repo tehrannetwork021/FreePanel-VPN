@@ -157,6 +157,13 @@ async function stageCall<T>(
   try {
     return await operation();
   } catch (error) {
+    if (
+      stage === 'd1' &&
+      error instanceof CloudflareApiError &&
+      error.message === 'd1-quota-exceeded'
+    ) {
+      throw new ProvisionError(stage, 'd1-quota-exceeded');
+    }
     if (error instanceof CloudflareApiError && error.message === 'insufficient-scope') {
       throw new ProvisionError(stage, 'insufficient-scope');
     }

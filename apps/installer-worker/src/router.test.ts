@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InstallResult } from '@tehrannetwork/shared';
 import { CloudflareApiError } from './cloudflare';
 import type { InstallerEnv } from './env';
-import { ProvisionError } from './provision';
+import { defaultProvisionDeps, ProvisionError, provisionPanel } from './provision';
 import { EDGE_WORKER_SHA256 } from './generated/edgeWorkerArtifact';
 import { handleInstallerRequest, type RouterDeps } from './router';
 
@@ -201,6 +201,46 @@ describe('stateless token installer router', () => {
       expect(d.provisionPanel).not.toHaveBeenCalled();
     },
   );
+  it('returns an actionable D1 conflict without leaking upstream details or credentials', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ success: true, result: [] }))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            success: false,
+            errors: [{ code: 7406, message: 'SECRET RAW DETAIL' }],
+          },
+          { status: 403 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const response = await handleInstallerRequest(
+        post('/api/install', { token: 'SECRET_TOKEN_SENTINEL' }),
+        env,
+        deps({
+          provisionPanel: async (token, request) =>
+            provisionPanel(token, request, {
+              ...defaultProvisionDeps,
+              listAccounts: async () => [{ id: 'a1', name: 'One' }],
+              findOrCreateKvNamespace: async () => ({ id: 'kv-existing', title: 'config' }),
+            }),
+        }),
+      );
+      expect(response.status).toBe(409);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      await expect(response.json()).resolves.toEqual({
+        ok: false,
+        stage: 'd1',
+        code: 'd1-quota-exceeded',
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('selects the same account when the API returns a different order', async () => {
     const d = deps({
       listAccounts: vi.fn().mockResolvedValue([

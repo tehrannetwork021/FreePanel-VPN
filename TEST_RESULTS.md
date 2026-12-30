@@ -1,5 +1,20 @@
 # Test results / نتایج تست
 
+## December 30, 2026 — D1 capacity repair
+
+- Baseline `26e2fc3`: root format/lint/typecheck/build and 267 tests passed.
+- Reproduced the field-reported D1 API response `403 / 7406`: five failing regressions showed incorrect permission classification, HTTP 403 and generic FA/EN retry messages. After the repair, all four focused files / 50 tests passed, including a real Cloudflare-client → provisioning → router test with mocked API responses.
+- Fresh full root gate passed: formatting, lint, all workspace typechecks, generated artifacts, installer dry-run and 50 files / 273 tests. Standalone Worker check passed: 26 files / 173 tests.
+- Existing headless browser suite passed nine tests, with the same three project exclusions. APIs are mocked; this does not prove a Cloudflare installation.
+- Real local workerd checks passed for compiled panel assets, installer upstream requests and both installer runtime configurations.
+- `test:tunnels` failed at the first VLESS-WS request with a timeout. Independent direct TCP probes to `example.com:80`, `neverssl.com:80` and `httpbin.org:80` also timed out; `httpbin.org:443` connected. This host cannot currently satisfy the suite's port-80 network dependency. Neither legacy nor Xray lifecycle stages ran in that chained command. No test was skipped or changed to conceal this failure.
+- Fresh credential-free public probes: production installer health remains JSON HTTP 404; the authorized new-account staging installer reports HTTP 200 / edge 0.3.1; its receiver remains HTTP 500 / Cloudflare 1101, Ray `a72010d2ee0122a4-CDG`.
+- Current Cloudflare credentials are absent, Wrangler is unauthenticated and local browser control is disabled. New remote install/login/three-protocol/upgrade/CPU checks have not run. No production publication or stable release is claimed.
+
+Repair details: [D1 capacity classification](docs/incidents/2026-12-30-d1-capacity.md).
+
+## Previous checkpoints
+
 Latest checkpoint: 2026-10-15. Environment: Windows, Node 24.19.0, pinned pnpm 10.15.1. Tests use independent local workerd/D1 state and synthetic credentials.
 
 October 15 packaging recovery: targeted RED 2 failures / 11 passes, then 13/13 passed. Fresh root gate PASS: format/lint/all workspace typechecks/build/dry-run and 50 files / 264 tests. Both real installer Runtime configurations PASS. New authorized staging returned Hello World 200 before upload, then passed the unchanged exact public verifier twice (health version/SHA, navigated UI and JS/CSS byte equality), real browser navigation/reload and an empty-token POST with JSON 401. The previous staging and its Hello World Preview still failed; Preview was restored to disabled. No real user token or clean-account installation was exercised. Full [recovery evidence](docs/CLOUDFLARE_1101_RECOVERY.md) records digests, dates and the limits of attributing the cause.

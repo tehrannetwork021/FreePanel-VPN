@@ -2,6 +2,8 @@
 
 **Stable release: BLOCKED.** This checkpoint is P0 recovery, not completion of the full product mission.
 
+December 30: the installer now distinguishes the D1 database-capacity error from insufficient token scope and explains it in FA/EN. Root 273 tests, standalone Worker 173 tests, browser and installer runtime checks passed. The local protocol suite is blocked by direct port-80 connectivity; the existing public receiver still returns 1101. Cloudflare field gates below remain open. See [current test results](TEST_RESULTS.md).
+
 ## Evidence required before promotion
 
 - [x] Fresh root format/lint/typecheck/build gate: 50 files / 264 tests on October 15. Both installer Runtime configurations pass with exact asset bytes and navigated UI parity. Packaging regressions first failed, then both focused suites passed 13 tests.
@@ -11,7 +13,7 @@
 - [x] Preceding source commit `4c303ed` CI run 38439950483 passed quality, browser and protocol jobs.
 - [x] Packaging source `989b9a2` passed [CI 38748804379](https://github.com/tehrannetwork021/FreePanel-VPN/actions/runs/38748804379): quality, protocol-e2e and browser-e2e all completed successfully.
 - [x] Owner authorized GitHub App access for FreePanel-VPN only; production Builds remain disabled.
-- [ ] Owner authorizes final production publication after field evidence is ready.
+- [x] Owner has authorized final production publication conditional on successful real installation, admin login and all three connections. This authorization does not waive the field gates or permit changing the production URL.
 - [x] Independent staging installer `freepanel-installer-recovery-20261015` is deployed and public version/SHA/UI parity passed twice plus real browser navigation/reload on October 15. This is smoke evidence, not a long-term stability guarantee.
 - [ ] Real clean Cloudflare account installs with one token, produces `/admin`, and accepts the displayed password.
 - [ ] User creation/private subscription and all three protocols pass on Cloudflare with Xray.

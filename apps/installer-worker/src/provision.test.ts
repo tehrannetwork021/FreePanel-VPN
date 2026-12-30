@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findOrCreateD1Database } from './cloudflare';
 import {
   defaultProvisionDeps,
   ProvisionError,
@@ -141,6 +142,26 @@ describe('panel provisioning', () => {
       schemaVersion: 1,
       adminUrl: 'https://pvnetwork-client.my-subdomain.workers.dev/admin',
     });
+  });
+
+  it('preserves the D1 capacity failure and stops before deploying a Worker', async () => {
+    const events: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ success: true, result: [] }))
+        .mockResolvedValueOnce(
+          Response.json(
+            { success: false, errors: [{ code: 7406, message: 'SECRET RAW DETAIL' }] },
+            { status: 403 },
+          ),
+        ),
+    );
+    await expect(
+      provisionPanel(accessToken, request, makeDeps(events, { findOrCreateD1Database })),
+    ).rejects.toMatchObject({ stage: 'd1', code: 'd1-quota-exceeded' });
+    expect(events).toEqual(['account', 'kv']);
   });
 
   it('rejects invalid input before any Cloudflare API call', async () => {

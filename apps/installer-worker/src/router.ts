@@ -125,7 +125,13 @@ function installError(error: unknown): Response {
     error.code === 'invalid-admin-password';
   return json(
     { ok: false, stage: error.stage, code: error.code },
-    error.code === 'insufficient-scope' ? 403 : inputError ? 400 : 502,
+    error.code === 'd1-quota-exceeded'
+      ? 409
+      : error.code === 'insufficient-scope'
+        ? 403
+        : inputError
+          ? 400
+          : 502,
   );
 }
 async function handleInstall(request: Request, deps: RouterDeps): Promise<Response> {

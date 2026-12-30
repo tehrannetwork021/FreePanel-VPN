@@ -1,5 +1,13 @@
 # Work log / گزارش کار
 
+## 2026-12-30 — Resume FreePanel and repair D1 capacity classification
+
+- Confirmed the repository/branch and preserved the three existing October 27 documentation changes. The cancelled TehNet task remains stopped.
+- Rechecked public URLs and current authentication rather than replaying expired tokens or creating more Workers. Production is stale; the authorized staging receiver still returns 1101. The connected Gmail account is not the case owner's mailbox, so no unrelated mailbox search or new support message was sent.
+- Reproduced D1 error `403 / 7406` through the real API-client and provisioning code. Added the safe `d1-quota-exceeded` result, HTTP 409 and actionable FA/EN UI copy. Permission error 7403 retains its existing handling; exact-name database reuse remains unchanged and unrelated databases are never selected or removed.
+- Regenerated the panel/edge/installer artifacts from source. Focused RED→GREEN and fresh quality/browser/runtime checks are recorded in `TEST_RESULTS.md`; the direct port-80 network failure is explicitly retained as a failed local protocol gate.
+- Final publication remains conditional on live Cloudflare acceptance. No account, Worker, KV, D1, production URL or security permission was changed in this repair.
+
 ## 2026-10-13 — Recovery baseline and P0
 
 1. Cloned repository without modifying existing deployed resources. Recorded baseline `a4050d0c80e7ab1506fcaeccec9c9af509201c1a`; created `feat/p0-release-recovery-20261013`.

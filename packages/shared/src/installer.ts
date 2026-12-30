@@ -10,6 +10,7 @@ export type InstallErrorCode =
   | 'invalid-admin-password'
   | 'kv-failed'
   | 'd1-failed'
+  | 'd1-quota-exceeded'
   | 'worker-upload-failed'
   | 'secret-failed'
   | 'subdomain-failed'
