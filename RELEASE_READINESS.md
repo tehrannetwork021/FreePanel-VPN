@@ -4,6 +4,8 @@
 
 December 30: the installer now distinguishes the D1 database-capacity error from insufficient token scope and explains it in FA/EN. Root 273 tests, standalone Worker 173 tests, browser and installer runtime checks passed. The local protocol suite is blocked by direct port-80 connectivity; the existing public receiver still returns 1101. Cloudflare field gates below remain open. See [current test results](TEST_RESULTS.md).
 
+Source `fa7bbd3` passed all three jobs in [CI 52725097380](https://github.com/tehrannetwork021/FreePanel-VPN/actions/runs/52725097380), including the full Linux workerd/Xray protocol and lifecycle suite. This closes the CI protocol gate without changing the failed Windows network result or the public Cloudflare field status.
+
 ## Evidence required before promotion
 
 - [x] Fresh root format/lint/typecheck/build gate: 50 files / 264 tests on October 15. Both installer Runtime configurations pass with exact asset bytes and navigated UI parity. Packaging regressions first failed, then both focused suites passed 13 tests.

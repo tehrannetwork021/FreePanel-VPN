@@ -388,5 +388,6 @@ Current implementation branch: `feat/complete-cloudflare-control-plane`. Older b
 - [x] D1 error 7406 is distinct from token permission failure: safe API HTTP 409, preserved D1 stage, FA/EN capacity guidance and no Worker upload after failure. Five regressions first failed, then the focused four-file suite passed 50 tests.
 - [x] Fresh root quality gate passed 273 tests; standalone Worker passed 173 tests; headless browser passed nine tests with the existing three project exclusions; panel/installer workerd runtime checks passed.
 - [ ] Local `test:tunnels` failed on port-80 connectivity before the legacy/Xray stages. Do not mark the protocol gate green without a successful run.
+- [x] Source `fa7bbd3` passed GitHub CI 52725097380: quality, browser-e2e and protocol-e2e; Linux workerd and Xray passed all three channels, usage/quota/rotation and legacy compatibility. This does not substitute for public Cloudflare acceptance.
 - [ ] Public receiver still returns 1101. Cloudflare credentials/session are required for new live installation, login, transport and upgrade verification.
 - Owner authorization for final publication is conditional on successful field acceptance. No stable release or production promotion occurred in this repair.
